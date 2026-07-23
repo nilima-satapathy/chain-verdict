@@ -1,0 +1,59 @@
+schema: spec-driven
+
+# Shown to AI when creating/updating OpenSpec artifacts
+context: |
+  Project: ChainVerdict (Portfolio Project 6 — AI Test Engineer / GenAI Quality)
+  Owner: Nilima Satapathy
+  Domain: Evaluation, tracing, and release-gating of LangChain RAG pipelines
+
+  Positioning (CRITICAL — not DocQ v2):
+    DocQ (P3) = consumer RAG *product* (chat over PDFs + citations).
+    LLM Eval Dashboard (P4) = batch golden/red-team for a *chat assistant* (no LangChain/LangSmith).
+    QA Sentinel (P5) = live chat *with* online quality gate.
+    ChainVerdict (P6) = AI Test Engineer *lab*: LangChain pipeline is the SUT;
+      LangSmith is the debugger; DeepEval is the ship gate; UI is an eval console
+      (runs, metrics, failure taxonomy, experiments) — NOT a document Q&A chatbot.
+
+  Goal:
+    Prove industry toolchain skills: orchestrate a LangChain retrieve→generate chain,
+    trace every step in LangSmith, score with DeepEval (Answer Relevancy, Faithfulness,
+    Contextual metrics), attribute failures to RETRIEVAL vs GENERATION, run regression
+    gates in Pytest/CI, and compare experiments (chunk size, k, model).
+
+  Stack (locked):
+    - Python 3.11+
+    - LangChain (LCEL RAG) + Chroma (vector store)
+    - LangSmith (tracing / run inspection)
+    - DeepEval (eval metrics + Pytest gates)
+    - Pytest + GitHub Actions
+    - Streamlit only as Eval Console (not chat-first UX)
+    - Free-tier friendly: Groq OpenAI-compatible LLM; LangSmith free dev tier
+    - Path: C:\Users\admin\Code\chain-verdict
+
+  Constraints:
+    - Must not present as "ask your PDFs" product
+    - Must not copy DocQ app.py / chat-first layout
+    - Default CI path works without DeepEval spend (marker skip)
+    - Portfolio scope — not multi-tenant SaaS
+    - Distinct corpus & golden schema from DocQ (QA / AI-policy handbook, not same PDFs)
+
+  Portfolio stack context:
+    P1 API · P2 Playwright · P3 DocQ RAG product · P4 LLM Eval Dashboard ·
+    P5 QA Sentinel · P6 ChainVerdict (this project)
+
+rules:
+  proposal:
+    - Lead with differentiation from DocQ / P4 / P5
+    - Include Non-goals and explicit "not a chatbot" constraints
+    - Stretch ideas separate from MVP
+  design:
+    - LangChain = SUT only; DeepEval = gate; LangSmith = observability
+    - Eval Console UI, not chat UI as primary surface
+    - Failure taxonomy is a first-class capability
+  tasks:
+    - Milestone order: SUT → traces → dataset → DeepEval → taxonomy → console → CI
+    - Each task verifiable; DeepEval tasks opt-in with keys
+  specs:
+    - Use SHALL/MUST language
+    - Every requirement needs at least one WHEN/THEN scenario
+    - Specs must not require a consumer chat product

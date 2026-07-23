@@ -1,0 +1,6 @@
+config_id: topk_3
+chunk_size: 400
+chunk_overlap: 50
+top_k: 3
+temperature: 0.0
+collection_name: chain_verdict_k3

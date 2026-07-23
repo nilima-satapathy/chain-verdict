@@ -1,0 +1,4 @@
+# Minimal deps for offline CI smoke (FixtureSUT — no LangChain download)
+python-dotenv>=1.0.0
+pyyaml>=6.0
+pytest>=8.0.0

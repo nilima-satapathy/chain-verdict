@@ -1,0 +1,8 @@
+# DeepEval / offline metric thresholds (tunable without code changes)
+answer_relevancy: 0.5
+faithfulness: 0.5
+contextual_relevancy: 0.5
+
+# Offline lexical gates (always free)
+must_include_pass: 0.5
+source_hint_pass: 0.5

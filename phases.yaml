@@ -1,0 +1,186 @@
+# ChainVerdict — phase → required verification commands
+# Used by scripts/run_phase_gate.py and the phase-gate subagent skill.
+#
+# After ANY phase is marked complete, the parent agent MUST spawn a
+# verification subagent that runs this gate for that phase (and may
+# also run cumulative "through" checks).
+
+project: chain-verdict
+root_hint: C:/Users/admin/Code/chain-verdict
+default_env:
+  SUT_MODE: fixture
+  RUN_DEEPEVAL: "0"
+  LANGCHAIN_TRACING_V2: "false"
+
+# Cumulative offline gate (always safe; no API keys)
+always_smoke:
+  - name: pytest-offline
+    cmd: python -m pytest tests/ -q -m "not deepeval"
+    required: true
+
+phases:
+  0-identity:
+    title: Identity lock (README / NOT_DOCQ / OpenSpec)
+    requires_files:
+      - README.md
+      - docs/NOT_DOCQ.md
+      - openspec/config.yaml
+    commands:
+      - name: readme-mentions-chainverdict
+        cmd: python -c "from pathlib import Path; t=Path('README.md').read_text(encoding='utf-8'); assert 'ChainVerdict' in t and 'DocQ' in t; print('identity-ok')"
+        required: true
+
+  1-scaffold:
+    title: Scaffold layout + config
+    requires_files:
+      - src/config/settings.py
+      - pytest.ini
+      - requirements.txt
+      - .env.example
+    commands:
+      - name: import-settings
+        cmd: python -c "from src.config.settings import get_settings; s=get_settings(); print(s.sut_mode)"
+        required: true
+      - name: pytest-offline
+        cmd: python -m pytest tests/ -q -m "not deepeval"
+        required: true
+
+  2-corpus-golden:
+    title: Corpus + golden dataset
+    requires_files:
+      - golden_dataset/rag_eval_cases.json
+      - golden_dataset/schema.json
+      - corpus/01_test_strategy.md
+    commands:
+      - name: test-dataset
+        cmd: python -m pytest tests/test_dataset.py -q
+        required: true
+
+  3-langchain-sut:
+    title: LangChain SUT + FixtureSUT + probe
+    requires_files:
+      - src/sut/fixture_sut.py
+      - src/sut/langchain_sut.py
+      - src/sut/probe.py
+    commands:
+      - name: test-fixture-sut
+        cmd: python -m pytest tests/test_fixture_sut.py -q
+        required: true
+      - name: probe-rag-001
+        cmd: python -m src.sut.probe --case rag-001 --mode fixture
+        required: true
+
+  4-langsmith-tracing:
+    title: LangSmith tracing + local fallback
+    requires_files:
+      - src/sut/tracing.py
+      - docs/LANGSMITH_DEBUG.md
+    commands:
+      - name: test-fixture-writes-trace-fields
+        cmd: python -m pytest tests/test_fixture_sut.py -q
+        required: true
+      - name: probe-run-name
+        cmd: python -c "from src.sut.factory import get_sut; r=get_sut(mode='fixture').invoke('What is the default request timeout for the example HttpClient?', case_id='rag-001'); assert r.run_name=='case:rag-001'; print(r.run_name)"
+        required: true
+
+  5-deepeval-pipeline:
+    title: DeepEval adapter + suite runner + offline metrics
+    requires_files:
+      - src/eval/deepeval_metrics.py
+      - src/eval/pipeline.py
+      - evals/run_suite.py
+      - eval/thresholds.yaml
+    commands:
+      - name: test-suite-smoke
+        cmd: python -m pytest tests/test_suite_smoke.py -q
+        required: true
+      - name: run-quick-suite
+        cmd: python evals/run_suite.py --suite quick --mode fixture
+        required: true
+      # Opt-in only — does not fail the phase if skipped
+      - name: deepeval-opt-in
+        cmd: python -m pytest tests/test_deepeval_rag.py -q
+        required: false
+        note: Skips without RUN_DEEPEVAL=1 + key; set required true only for live judge phases
+
+  6-failure-attribution:
+    title: Failure taxonomy
+    requires_files:
+      - src/taxonomy/classify.py
+    commands:
+      - name: test-taxonomy
+        cmd: python -m pytest tests/test_taxonomy.py -q
+        required: true
+
+  7-experiment-compare:
+    title: Experiment A/B compare
+    requires_files:
+      - src/eval/experiment.py
+      - experiments/topk_3.yaml
+      - experiments/topk_6.yaml
+    commands:
+      - name: test-experiment
+        cmd: python -m pytest tests/test_experiment.py -q
+        required: true
+      - name: compare-cli
+        cmd: python evals/compare_experiments.py --mode fixture
+        required: true
+
+  8-eval-console:
+    title: Eval Console (not chat)
+    requires_files:
+      - console/app.py
+    commands:
+      - name: console-syntax
+        cmd: python -m py_compile console/app.py
+        required: true
+      - name: console-not-chat-home
+        cmd: python -c "t=open('console/app.py',encoding='utf-8').read(); assert 'Suite Run' in t and 'NOT a document chatbot' in t or 'not a document chatbot' in t.lower() or 'NOT a document chatbot' in t; assert 'Lab navigation' in t; print('console-identity-ok')"
+        required: true
+      - name: pytest-offline
+        cmd: python -m pytest tests/ -q -m "not deepeval"
+        required: true
+
+  9-regression-ci:
+    title: Regression gates + GitHub Actions
+    requires_files:
+      - .github/workflows/ci.yml
+      - pytest.ini
+    commands:
+      - name: pytest-offline
+        cmd: python -m pytest tests/ -q -m "not deepeval"
+        required: true
+      - name: ci-workflow-exists
+        cmd: python -c "from pathlib import Path; assert Path('.github/workflows/ci.yml').exists(); print('ci-ok')"
+        required: true
+
+  10-docs-ship:
+    title: Docs + portfolio ship
+    requires_files:
+      - docs/INTERVIEW.md
+      - docs/LANGSMITH_DEBUG.md
+      - docs/evidence/README.md
+    commands:
+      - name: docs-present
+        cmd: python -c "from pathlib import Path; assert Path('docs/INTERVIEW.md').exists(); assert Path('docs/LANGSMITH_DEBUG.md').exists(); print('docs-ok')"
+        required: true
+      - name: pytest-offline
+        cmd: python -m pytest tests/ -q -m "not deepeval"
+        required: true
+
+# Full ship gate (all offline required checks)
+ship:
+  title: Full offline ship gate
+  commands:
+    - name: pytest-offline
+      cmd: python -m pytest tests/ -q -m "not deepeval"
+      required: true
+    - name: run-quick-suite
+      cmd: python evals/run_suite.py --suite quick --mode fixture
+      required: true
+    - name: compare-cli
+      cmd: python evals/compare_experiments.py --mode fixture
+      required: true
+    - name: probe
+      cmd: python -m src.sut.probe --case rag-001 --mode fixture
+      required: true

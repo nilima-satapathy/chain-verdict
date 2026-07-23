@@ -1,0 +1,5 @@
+-r requirements.txt
+
+pytest>=8.0.0
+# LLM-as-judge metrics (opt-in: RUN_DEEPEVAL=1)
+deepeval>=1.0.0
