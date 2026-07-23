@@ -1,4 +1,4 @@
-"""LangChain LCEL RAG pipeline (live SUT)."""
+"""LangChain RAG pipeline (live SUT) with embedding fallback."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from typing import Any
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnablePassthrough
 from langchain_openai import ChatOpenAI
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.config.settings import Settings, get_settings
 from src.config.sut_config import SutConfig
 from src.sut.base import SutResult
+from src.sut.lexical_retriever import LexicalRetriever
 from src.sut.tracing import configure_langsmith, run_name_for_case, write_local_trace
 
 SYSTEM_PROMPT = """You are a careful assistant answering ONLY from the provided context.
@@ -59,6 +59,22 @@ def _format_docs(docs: list[Document]) -> str:
     return "\n\n---\n\n".join(parts)
 
 
+def _try_hf_embeddings():
+    try:
+        from langchain_community.embeddings import HuggingFaceEmbeddings
+
+        emb = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/all-MiniLM-L6-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        # force a tiny encode to surface DLL / import errors early
+        emb.embed_query("ping")
+        return emb
+    except Exception:
+        return None
+
+
 class LangChainSUT:
     def __init__(
         self,
@@ -77,41 +93,44 @@ class LangChainSUT:
                 "Live SUT requires OPENAI_API_KEY. Use SUT_MODE=fixture offline."
             )
         configure_langsmith(self.settings)
-        self._vectorstore = None
-        self._retriever = None
-        self._chain = None
+        self._retriever_backend = "unknown"
         self._build()
 
-    def _embeddings(self):
-        # Local embeddings — works without an embedding API (Groq has none).
-        from langchain_community.embeddings import HuggingFaceEmbeddings
-
-        return HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2",
-            model_kwargs={"device": "cpu"},
-            encode_kwargs={"normalize_embeddings": True},
-        )
-
     def _build(self) -> None:
-        from langchain_chroma import Chroma
-
         raw = _load_corpus_documents(self.settings.corpus_dir)
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.config.chunk_size,
             chunk_overlap=self.config.chunk_overlap,
         )
         splits = splitter.split_documents(raw)
-        self.settings.chroma_dir.mkdir(parents=True, exist_ok=True)
-        coll = f"{self.config.collection_name}_{self.config.chunk_size}_{self.config.top_k}"
-        self._vectorstore = Chroma.from_documents(
-            documents=splits,
-            embedding=self._embeddings(),
-            persist_directory=str(self.settings.chroma_dir / coll),
-            collection_name=coll[:63],
-        )
-        self._retriever = self._vectorstore.as_retriever(
-            search_kwargs={"k": self.config.top_k}
-        )
+
+        emb = _try_hf_embeddings()
+        if emb is not None:
+            try:
+                from langchain_chroma import Chroma
+
+                self.settings.chroma_dir.mkdir(parents=True, exist_ok=True)
+                coll = (
+                    f"{self.config.collection_name}_"
+                    f"{self.config.chunk_size}_{self.config.top_k}"
+                )
+                store = Chroma.from_documents(
+                    documents=splits,
+                    embedding=emb,
+                    persist_directory=str(self.settings.chroma_dir / coll),
+                    collection_name=coll[:63],
+                )
+                self._retriever = store.as_retriever(
+                    search_kwargs={"k": self.config.top_k}
+                )
+                self._retriever_backend = "chroma+minilm"
+            except Exception:
+                self._retriever = LexicalRetriever(splits, k=self.config.top_k)
+                self._retriever_backend = "lexical"
+        else:
+            self._retriever = LexicalRetriever(splits, k=self.config.top_k)
+            self._retriever_backend = "lexical"
+
         llm = ChatOpenAI(
             model=self.config.model,
             temperature=self.config.temperature,
@@ -147,6 +166,7 @@ class LangChainSUT:
                 "case_id": case_id,
                 "config_id": self.config.config_id,
                 "suite": suite,
+                "retriever": self._retriever_backend,
             },
             "tags": ["chain-verdict", suite],
         }
@@ -168,6 +188,7 @@ class LangChainSUT:
             metadata={
                 "suite": suite,
                 "sut": "langchain",
+                "retriever": self._retriever_backend,
                 "case_id": case_id,
                 "top_k": self.config.top_k,
                 "chunk_size": self.config.chunk_size,
@@ -184,6 +205,7 @@ class LangChainSUT:
                 "contexts": result.contexts,
                 "source_labels": result.source_labels,
                 "model": result.model,
+                "retriever": self._retriever_backend,
                 "langsmith": self.settings.has_langsmith,
             }
         )

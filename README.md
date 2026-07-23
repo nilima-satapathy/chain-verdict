@@ -167,7 +167,7 @@ chain-verdict/
 
 > “I built ChainVerdict to put a LangChain RAG pipeline on trial—DeepEval for verdicts, LangSmith for root cause, and a taxonomy that separates retrieval bugs from generation bugs.”
 
-More: [docs/INTERVIEW.md](docs/INTERVIEW.md) · [docs/LANGSMITH_DEBUG.md](docs/LANGSMITH_DEBUG.md)
+More: [docs/USER_JOURNEY.md](docs/USER_JOURNEY.md) · [docs/LIVE_PATH.md](docs/LIVE_PATH.md) · [docs/PHASE_GATE.md](docs/PHASE_GATE.md) · [docs/INTERVIEW.md](docs/INTERVIEW.md) · [docs/LANGSMITH_DEBUG.md](docs/LANGSMITH_DEBUG.md)
 
 ---
 

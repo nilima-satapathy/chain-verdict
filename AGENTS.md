@@ -5,6 +5,8 @@ This is **not** DocQ v2. See `docs/NOT_DOCQ.md`.
 
 ## Mandatory: phase verification subagent
 
+See also: [docs/PHASE_GATE.md](docs/PHASE_GATE.md) (issue #4 playbook).
+
 After **every phase** of work is completed (OpenSpec tasks / `phases.yaml` ids), the parent agent **MUST**:
 
 1. Mark the phase tasks done in `openspec/changes/init-chain-verdict/tasks.md` if applicable.

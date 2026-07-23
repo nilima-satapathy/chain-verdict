@@ -23,6 +23,21 @@ def should_run_deepeval() -> bool:
     return flag and bool(key) and deepeval_available()
 
 
+def _configure_deepeval_openai_compat() -> None:
+    """Point DeepEval's OpenAI client at Groq/OpenAI-compatible base URL when set."""
+    base = (os.getenv("OPENAI_BASE_URL") or "").strip()
+    key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    model = (os.getenv("OPENAI_MODEL") or os.getenv("DEEPEVAL_MODEL") or "").strip()
+    if key:
+        os.environ.setdefault("OPENAI_API_KEY", key)
+    # Some DeepEval versions honor OPENAI_API_BASE
+    if base:
+        os.environ["OPENAI_API_BASE"] = base
+        os.environ.setdefault("OPENAI_BASE_URL", base)
+    if model:
+        os.environ.setdefault("DEEPEVAL_MODEL", model)
+
+
 def measure_deepeval(
     question: str,
     sut: SutResult,
@@ -33,6 +48,7 @@ def measure_deepeval(
     Run Answer Relevancy, Faithfulness, Contextual Relevancy when possible.
     Returns metric name -> {score, success, reason}.
     """
+    _configure_deepeval_openai_compat()
     from deepeval.test_case import LLMTestCase
 
     test_case = LLMTestCase(
