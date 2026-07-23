@@ -67,14 +67,23 @@ python evals/run_suite.py --suite quick --mode fixture
 python -m src.sut.probe --case rag-001 --mode fixture
 ```
 
-### Eval Console
+### Eval Console (lab UI — not a chatbot)
 
 ```powershell
-pip install streamlit python-dotenv pyyaml
+pip install -r requirements-console.txt
 python -m streamlit run console/app.py
 ```
 
-Open **http://localhost:8501** — start on **Suite Run**, not chat.
+Open **http://localhost:8501** — home is **Suite Run** (eval lab), not free-form PDF chat.
+
+| Nav | Purpose |
+|-----|---------|
+| Suite Run | Run quick/full suite, KPI + results table |
+| Case Detail | Scores, taxonomy, contexts, LangSmith run name |
+| Taxonomy | Root-cause counts chart |
+| Experiments | A/B config compare |
+| Setup | Keys / LangSmith degraded mode |
+| Single Probe | Secondary debug only |
 
 ### Live LangChain + optional LangSmith / DeepEval
 
