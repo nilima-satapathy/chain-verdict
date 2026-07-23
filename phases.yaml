@@ -135,8 +135,12 @@ phases:
         cmd: python -m py_compile console/app.py
         required: true
       - name: console-not-chat-home
-        cmd: python -c "t=open('console/app.py',encoding='utf-8').read().lower(); assert 'suite run' in t; assert 'lab navigation' in t or 'lab workbench' in t; assert 'not a document chatbot' in t or 'not a pdf chatbot' in t; print('console-identity-ok')"
+        cmd: python -c "import re; t=open('console/app.py',encoding='utf-8').read(); tl=t.lower(); assert 'suite run' in tl; assert 'panel_open' in t; assert 'cv-topbar' in t and 'cv-logo-text' in t; assert 'chain' in tl and 'verdict' in t.lower(); assert not re.search(r'not</strong>\\s+a\\s+pdf', tl); assert 'strong>Not</strong> a PDF' not in t; print('console-identity-ok')"
         required: true
+
+
+
+
 
       - name: pytest-offline
         cmd: python -m pytest tests/ -q -m "not deepeval"
