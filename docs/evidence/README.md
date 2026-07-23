@@ -7,4 +7,7 @@ Add portfolio screenshots here (do not commit secrets):
 - `taxonomy.png` — taxonomy summary  
 - `experiment-delta.png` — top_k A/B compare  
 
-Sample offline report after first suite: `../../reports/last_run.md`
+Text evidence for live path: [LIVE_RUN.md](./LIVE_RUN.md)  
+Full checklist: [../LIVE_PATH.md](../LIVE_PATH.md)
+
+Sample offline report after first suite: `../../reports/last_run.md` (local, often gitignored)
